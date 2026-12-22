@@ -30,4 +30,8 @@
 		<!-- 指定 Main 入口 -->
 		<StartupObject>LiteMonitor.Updater.Program</StartupObject>
 	</PropertyGroup>
+
+	<ItemGroup>
+	  <Folder Include="obj\Debug\net8.0-windows\win-x64\" />
+	</ItemGroup>
 </Project>
