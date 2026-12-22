@@ -40,9 +40,12 @@ namespace LiteMonitor.src.Plugins
         {
             if (!Directory.Exists(directoryPath))
             {
+                PluginLogger.Warn("PluginManager", $"插件目录不存在: {directoryPath}");
                 try { Directory.CreateDirectory(directoryPath); } catch { }
                 return;
             }
+
+            PluginLogger.Info("PluginManager", $"加载插件目录: {directoryPath}");
 
             // 1. 加载模版
             _templates.Clear();
@@ -57,12 +60,18 @@ namespace LiteMonitor.src.Plugins
                     {
                         _templates.Add(tmpl);
                     }
+                    else
+                    {
+                        PluginLogger.Warn("PluginManager", $"忽略缺少 id 的插件文件: {Path.GetFileName(file)}");
+                    }
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Failed to load plugin {file}: {ex.Message}");
+                    PluginLogger.Error("PluginManager", $"加载插件文件失败: {Path.GetFileName(file)}", ex);
                 }
             }
+
+            PluginLogger.Info("PluginManager", $"插件模板加载完成: {_templates.Count}/{files.Length} 个 [{string.Join(", ", _templates.Select(t => t.Id))}]");
 
             // 2. 自动同步逻辑 (确保新插件出现在配置中，且已删除的插件被清理)
             var settings = Settings.Load();
@@ -83,6 +92,7 @@ namespace LiteMonitor.src.Plugins
                 settings.PluginInstances.Remove(inst);
                 // 同时清理关联的 MonitorItems
                 PluginMonitorSyncService.Instance.RemoveMonitorItems(inst.Id, saveIfChanged: false);
+                PluginLogger.Info("PluginManager", $"清理已失效的插件实例: {inst.TemplateId}/{inst.Id}");
                 changed = true;
             }
 
@@ -113,6 +123,7 @@ namespace LiteMonitor.src.Plugins
                     }
                     
                     settings.PluginInstances.Add(newInst);
+                    PluginLogger.Info("PluginManager", $"为新插件模板创建实例: {tmpl.Id} (默认禁用)");
                     changed = true;
                 }
             }
@@ -152,6 +163,7 @@ namespace LiteMonitor.src.Plugins
                     StopInstance(id);
                     _configSnapshots.Remove(id);
                     CleanupPluginData(id);
+                    PluginLogger.Info("PluginManager", $"插件已停用或移除，停止实例并清理数据: {id}");
                 }
             }
 
@@ -182,8 +194,9 @@ namespace LiteMonitor.src.Plugins
                     var tmpl = _templates.FirstOrDefault(x => x.Id == inst.TemplateId);
                     if (tmpl != null)
                     {
-                        
+
                         PluginMonitorSyncService.Instance.SyncMonitorItem(inst, tmpl, saveIfChanged: false);
+                        PluginLogger.Info(inst, "插件配置已变更，重新启动实例");
                         StartInstance(inst, tmpl);
                         _configSnapshots[inst.Id] = newHash;
                     }
@@ -203,11 +216,13 @@ namespace LiteMonitor.src.Plugins
 
         private void StopInstance(string instanceId)
         {
+            bool hadTimer = false;
             if (_timers.TryGetValue(instanceId, out var timer))
             {
                 timer.Stop();
                 timer.Dispose();
                 _timers.Remove(instanceId);
+                hadTimer = true;
             }
 
             if (_cts.TryGetValue(instanceId, out var cts))
@@ -217,18 +232,24 @@ namespace LiteMonitor.src.Plugins
                 _cts.Remove(instanceId);
             }
 
+            if (hadTimer)
+            {
+                PluginLogger.Info("PluginManager", $"停止插件实例: {instanceId}");
+            }
+
             // Reset failure count
             _consecutiveFailures.TryRemove(instanceId, out _);
         }
 
         public void Start()
         {
-            Stop(); 
+            Stop();
             _configSnapshots.Clear();
 
             var settings = Settings.Load();
             bool anyChange = false;
-            
+            int startedCount = 0;
+
             foreach (var inst in settings.PluginInstances)
             {
                 if (!inst.Enabled) continue;
@@ -238,11 +259,13 @@ namespace LiteMonitor.src.Plugins
 
                 bool changed = PluginMonitorSyncService.Instance.SyncMonitorItem(inst, tmpl, saveIfChanged: false);
                 if (changed) anyChange = true;
-                
+
                 StartInstance(inst, tmpl);
+                startedCount++;
                 _configSnapshots[inst.Id] = GetConfigHash(inst);
             }
-            
+
+            PluginLogger.Info("PluginManager", $"插件调度已启动，共启动 {startedCount} 个启用实例");
             if (anyChange) settings.Save();
         }
         
@@ -265,12 +288,13 @@ namespace LiteMonitor.src.Plugins
             {
                 // Clean up items if disabled
                 PluginMonitorSyncService.Instance.RemoveMonitorItems(instanceId, saveIfChanged: true);
+                PluginLogger.Info("PluginManager", $"插件处于禁用状态，停止运行: {instanceId}");
                 return;
             }
-            
+
             var tmpl = _templates.FirstOrDefault(x => x.Id == inst.TemplateId);
             if (tmpl == null) return;
-            
+
             PluginMonitorSyncService.Instance.SyncMonitorItem(inst, tmpl, saveIfChanged: true);
             StartInstance(inst, tmpl);
             _configSnapshots[inst.Id] = GetConfigHash(inst);
@@ -283,6 +307,7 @@ namespace LiteMonitor.src.Plugins
             CleanupPluginData(instanceId);
 
             PluginMonitorSyncService.Instance.RemoveMonitorItems(instanceId, saveIfChanged: true);
+            PluginLogger.Info("PluginManager", $"删除插件实例: {instanceId}");
         }
 
         public void Stop()
@@ -349,7 +374,7 @@ namespace LiteMonitor.src.Plugins
             var newTimer = new System.Timers.Timer(50); 
             newTimer.AutoReset = false; // Stop-Wait 模式
             
-            newTimer.Elapsed += async (s, e) => 
+            newTimer.Elapsed += async (s, e) =>
             {
                 if (cts.IsCancellationRequested) return;
 
@@ -360,41 +385,44 @@ namespace LiteMonitor.src.Plugins
                     return;
                 }
 
-                try 
+                try
                 {
                     // Execute and get success status
                     bool success = await _executor.ExecuteInstanceAsync(inst, tmpl, cts.Token);
-                    
+
                     // 动态调整间隔：如果失败，使用快速重试间隔 (5s)；如果成功，恢复正常间隔
                     if (!success)
                     {
                         // 失败逻辑：线性退避 (5s, 10s, 15s... max 60s)
                         int fails = _consecutiveFailures.AddOrUpdate(inst.Id, 1, (k, v) => v + 1);
                         int backoff = Math.Min(fails * PluginConstants.RETRY_INTERVAL_MS, 60000);
-                        
+
                         // [Fix] 连续失败达到一定次数时，尝试重置网络客户端，以应对网络环境切换(如VPN/代理)导致的连接僵死
                         // [Optimization] Reduced threshold from 5 to 3 to recover faster from network changes
                         if (fails >= 3 && fails % 3 == 0)
                         {
-                            System.Diagnostics.Debug.WriteLine($"Plugin {inst.Id} failed {fails} times. Resetting network clients and clearing cache.");
+                            PluginLogger.Warn(inst, $"连续失败 {fails} 次，重置网络客户端并清理缓存");
                             _executor.ResetNetworkClients();
                             _executor.ClearCache(inst.Id);
                         }
 
                         newTimer.Interval = backoff;
-                        System.Diagnostics.Debug.WriteLine($"Plugin {inst.Id} failed ({fails} times). Retry in {backoff}ms.");
+                        PluginLogger.Warn(inst, $"第 {fails} 次连续失败，{backoff} ms 后重试");
                     }
                     else
                     {
                         // 成功：重置失败计数
-                        if (_consecutiveFailures.ContainsKey(inst.Id)) _consecutiveFailures.TryRemove(inst.Id, out _);
+                        if (_consecutiveFailures.TryRemove(inst.Id, out int previousFails))
+                        {
+                            PluginLogger.Info(inst, $"执行已恢复正常（此前连续失败 {previousFails} 次）");
+                        }
                         newTimer.Interval = interval * 1000;
                     }
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Timer execution failed: {ex.Message}");
-                    
+                    PluginLogger.Error(inst, "定时执行异常", ex);
+
                     // 异常逻辑：同样应用退避
                     int fails = _consecutiveFailures.AddOrUpdate(inst.Id, 1, (k, v) => v + 1);
                     int backoff = Math.Min(fails * PluginConstants.RETRY_INTERVAL_MS, 60000);// 最大 60s
@@ -411,7 +439,10 @@ namespace LiteMonitor.src.Plugins
             
             newTimer.Start();
             _timers[inst.Id] = newTimer;
-            
+
+            int targetCount = (inst.Targets != null && inst.Targets.Count > 0) ? inst.Targets.Count : 1;
+            PluginLogger.Info(inst, $"插件已启动 (模板: {tmpl.Id}, 刷新间隔: {interval}s, 目标数: {targetCount})");
+
             // ★★★ Inject Initial Loading State ★★★
             InitDefaultValues(inst, tmpl);
         }

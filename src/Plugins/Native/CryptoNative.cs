@@ -116,7 +116,7 @@ namespace LiteMonitor.src.Plugins.Native
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[CryptoNative] 官方源 {source.name} 失败: {ex.Message}");
+                    PluginLogger.Warn("CryptoNative", $"官方源 {source.name} 失败: {ex.Message}");
                 }
             }
 
@@ -243,7 +243,7 @@ namespace LiteMonitor.src.Plugins.Native
         {
             TimeSpan cooldown = IsQuotaError(ex) ? TimeSpan.FromMinutes(10) : TimeSpan.FromMinutes(2);
             _fallbackBlockedUntil = DateTime.Now.Add(cooldown);
-            System.Diagnostics.Debug.WriteLine($"[CryptoNative] 中转源冷却 {cooldown.TotalMinutes:0} 分钟: {ex.Message}");
+            PluginLogger.Warn("CryptoNative", $"中转源冷却 {cooldown.TotalMinutes:0} 分钟: {ex.Message}");
         }
 
         private static bool IsQuotaError(Exception ex)

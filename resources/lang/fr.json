@@ -234,6 +234,7 @@
     "__Comment_Page6__": "--- 6. Plugins (PluginPage) ---",
     "Plugins": "Plugins",
     "PluginDevGuide": "Guide Dév",
+    "PluginViewLog": "📝Journaux plugin",
     "PluginHint": "⚠️Note: Changer nom/unité/ordre dans [Items Moniteur].",
     "PluginNoInstances": "Aucun Plugin",
     "PluginCreateCopy": "Créer Copie",

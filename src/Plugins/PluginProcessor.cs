@@ -89,9 +89,15 @@ namespace LiteMonitor.src.Plugins
 
             foreach (var t in transforms)
             {
+                if (t.Function == "calc")
+                {
+                    context[t.TargetVar] = ApplyCalc(t, context);
+                    continue;
+                }
+
                 string src = !string.IsNullOrEmpty(t.SourceVar) ? t.SourceVar : t.TargetVar;
 
-                if (!context.ContainsKey(src)) continue; 
+                if (!context.ContainsKey(src)) continue;
 
                 string val = context[src];
 
@@ -116,6 +122,37 @@ namespace LiteMonitor.src.Plugins
 
                 context[t.TargetVar] = val;
             }
+        }
+
+        private static string ApplyCalc(PluginTransform t, Dictionary<string, string> context)
+        {
+            try
+            {
+                // calc 只接受可用的数值，任何占位符解析为空都视为失败，
+                // 避免 "{{missing}} + 1" 因空串被当成一元正号而得到错误结果。
+                foreach (Match match in _templateRegex.Matches(t.Expression))
+                {
+                    if (string.IsNullOrWhiteSpace(ResolveTemplate(match.Value, context)))
+                    {
+                        PluginLogger.Warn("PluginProcessor", $"calc 计算失败: 变量为空 (var={t.TargetVar}, expression={t.Expression})");
+                        return PluginConstants.STATUS_UNKNOWN;
+                    }
+                }
+
+                string expression = ResolveTemplate(t.Expression, context);
+                if (PluginExpressionEvaluator.TryEvaluate(expression, out double result))
+                {
+                    return PluginExpressionEvaluator.FormatResult(result);
+                }
+
+                PluginLogger.Warn("PluginProcessor", $"calc 表达式无效 (var={t.TargetVar}, expression={t.Expression})");
+            }
+            catch (Exception ex)
+            {
+                PluginLogger.Error("PluginProcessor", $"calc 计算异常 (var={t.TargetVar}, expression={t.Expression})", ex);
+            }
+
+            return PluginConstants.STATUS_UNKNOWN;
         }
 
         private static string ApplyRegexReplace(string val, PluginTransform t, Dictionary<string, string> context)

@@ -233,6 +233,7 @@
     "__Comment_Page6__": "--- 6. 플러그인 (PluginPage) ---",
     "Plugins": "플러그인 관리",
     "PluginDevGuide": "개발 가이드",
+    "PluginViewLog": "📝플러그인 로그",
     "PluginHint": "⚠️팁: 이름/단위/순서는 [항목 표시]에서 변경하세요.",
     "PluginNoInstances": "플러그인 없음",
     "PluginCreateCopy": "사본 만들기",

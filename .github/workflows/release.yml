@@ -1,0 +1,171 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "创建为草稿 Release（不公开）"
+        required: false
+        type: boolean
+        default: false
+      prerelease:
+        description: "标记为预发布版本（Pre-release）"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Resolve version from LiteMonitor.csproj
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/master') {
+            throw "Release workflow must be run from the master branch (current ref: $env:GITHUB_REF)."
+          }
+
+          $content = Get-Content -Raw -Encoding UTF8 'LiteMonitor.csproj'
+          if ($content -notmatch '<Version>\s*([^<\s]+)\s*</Version>') {
+            throw 'Could not find <Version> in LiteMonitor.csproj'
+          }
+
+          $version = $Matches[1].Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
+            throw "Invalid version in LiteMonitor.csproj: $version"
+          }
+
+          $tag = "v$version"
+          Write-Host "Version: $version"
+          Write-Host "Tag: $tag"
+
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build solution (Release)
+        run: dotnet build LiteMonitor.sln -c Release --nologo
+
+      - name: Run regression tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $projects = @(
+            'test/安全修复回归/安全修复回归.csproj',
+            'test/反馈核验/反馈核验.csproj',
+            'test/节假日回退/节假日回退.csproj',
+            'test/发版审查/发版审查.csproj'
+          )
+
+          foreach ($project in $projects) {
+            Write-Host "::group::Run $project"
+            dotnet run --project $project -c Release --nologo
+            if ($LASTEXITCODE -ne 0) {
+              throw "Regression test failed: $project"
+            }
+            Write-Host "::endgroup::"
+          }
+
+      - name: Publish win-x64
+        run: dotnet publish LiteMonitor.csproj -c Release -r win-x64 --self-contained false --nologo -o publish
+
+      - name: Verify publish output
+        shell: pwsh
+        run: |
+          $required = @(
+            'LiteMonitor.exe',
+            'LiteMonitor.dll',
+            'resources/LiteMonitor.Updater.exe',
+            'resources/lang/zh.json',
+            'resources/lang/en.json',
+            'resources/plugins/Holiday.json',
+            'resources/themes/DarkFlat_Classic.json'
+          )
+
+          $missing = $required | Where-Object { -not (Test-Path -LiteralPath (Join-Path 'publish' $_)) }
+          if ($missing) {
+            throw "Publish output is missing required files: $($missing -join ', ')"
+          }
+
+      - name: Package zip
+        id: package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $zipName = "LiteMonitor_v$env:VERSION-win-x64.zip"
+          $shaName = "$zipName.sha256"
+
+          Remove-Item -LiteralPath $zipName, $shaName -Force -ErrorAction SilentlyContinue
+          Compress-Archive -Path (Join-Path $env:GITHUB_WORKSPACE 'publish\*') -DestinationPath $zipName -CompressionLevel Optimal
+
+          $hash = (Get-FileHash -LiteralPath $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zipName" | Out-File -LiteralPath $shaName -Encoding utf8 -NoNewline
+
+          Write-Host "Packaged $zipName (SHA-256: $hash)"
+          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "sha_name=$shaName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiteMonitor_v${{ steps.version.outputs.version }}-win-x64
+          path: |
+            LiteMonitor_v${{ steps.version.outputs.version }}-win-x64.zip
+            LiteMonitor_v${{ steps.version.outputs.version }}-win-x64.zip.sha256
+          retention-days: 7
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          ZIP_NAME: ${{ steps.package.outputs.zip_name }}
+          SHA_NAME: ${{ steps.package.outputs.sha_name }}
+          DRAFT: ${{ inputs.draft }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $env:TAG already exists; replacing assets."
+            gh release upload $env:TAG $env:ZIP_NAME $env:SHA_NAME --clobber
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to upload assets to existing release $env:TAG"
+            }
+            return
+          }
+
+          $createArgs = @(
+            'release', 'create', $env:TAG,
+            $env:ZIP_NAME, $env:SHA_NAME,
+            '--target', $env:GITHUB_SHA,
+            '--title', "LiteMonitor $env:TAG",
+            '--generate-notes'
+          )
+          if ($env:DRAFT -eq 'true') { $createArgs += '--draft' }
+          if ($env:PRERELEASE -eq 'true') { $createArgs += '--prerelease' }
+
+          gh @createArgs
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to create release $env:TAG"
+          }

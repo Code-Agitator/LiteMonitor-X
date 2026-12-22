@@ -21,7 +21,7 @@
 2. 为了能够读取CPU温度/频率/功耗等数据，本软件需依赖PawnIO驱动
    * 软件启动时会自动检测是否安装PawnIO驱动，若未安装会自动提醒安装。
    * 如果自动安装失败，您可以手动下载 PawnIO 驱动进行安装。
-   * 下载地址: https://gitee.com/Diorser/LiteMonitor/raw/master/resources/assets/PawnIO_setup.exe
+   * 下载地址: https://gitee.com/Code-Agitator/LiteMonitor-X/raw/master/resources/assets/PawnIO_setup.exe
 
 
 [3] 关键文件与数据管理
@@ -58,10 +58,10 @@ LiteMonitor 是一款代码完全开源的免费软件。
 如果运行软件或者设置开机启动时出现拦截，请将软件目录添加至杀软信任/白名单。
 
 * 项目主页 & 源码查看:
-  https://github.com/Diorser/LiteMonitor
+  https://github.com/Code-Agitator/LiteMonitor-X
 
 * 问题反馈 (BUG/需求提交):
-  https://github.com/Diorser/LiteMonitor/issues
+  https://github.com/Code-Agitator/LiteMonitor-X/issues
 
 如果您觉得这个工具好用，欢迎在 GitHub 上点一个 Star (⭐) 支持一下，感谢！
 

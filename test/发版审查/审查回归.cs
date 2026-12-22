@@ -62,6 +62,8 @@ internal static class Program
         await Run("慢请求头在截止时间后释放连接", HeaderTimeoutTest);
         await Run("超过上限的请求头不能进入快照处理", HeaderSizeTest);
         await Run("股票代码清洗兼容指数与普通美股", StockTest);
+        await Run("插件 calc 公式计算支持变量、优先级与函数", CalcTest);
+        await Run("插件运行日志写入并只保留最近两天", PluginLoggerTest);
         await Run("内存和显存的数值与自定义单位一致", MemoryTest);
         await Run("TLS：插件拒绝不可信服务器证书", async () =>
         {
@@ -229,6 +231,92 @@ internal static class Program
             PluginProcessor.ApplyTransforms(template.Execution.Steps![0].Process!, context);
             Check(context["code"] == expected, "股票代码清洗错误：" + input);
         }
+        return Task.CompletedTask;
+    }
+
+    private static Task CalcTest()
+    {
+        var context = new Dictionary<string, string> { ["a"] = "10", ["b"] = "4", ["c"] = "0.5" };
+        var transforms = new List<PluginTransform>
+        {
+            new() { TargetVar = "avg", Function = "calc", Expression = "({{a}} + {{b}}) / 2" },
+            new() { TargetVar = "scaled", Function = "calc", Expression = "{{avg}} * {{c}} + 1" },
+            new() { TargetVar = "precedence", Function = "calc", Expression = "2 + 3 * 4" },
+            new() { TargetVar = "power", Function = "calc", Expression = "2 ^ 3 ^ 2" },
+            new() { TargetVar = "mod", Function = "calc", Expression = "17 % 5" },
+            new() { TargetVar = "rounded", Function = "calc", Expression = "round({{a}} / 3, 2)" },
+            new() { TargetVar = "nested", Function = "calc", Expression = "max(min({{a}}, 8), abs(-3))" },
+            new() { TargetVar = "floorVal", Function = "calc", Expression = "floor(1.9)" },
+            new() { TargetVar = "ceilVal", Function = "calc", Expression = "ceil(1.1)" },
+            new() { TargetVar = "powVal", Function = "calc", Expression = "pow(2, 10)" },
+            new() { TargetVar = "floatSum", Function = "calc", Expression = "0.1 + 0.2" },
+            new() { TargetVar = "negativeZero", Function = "calc", Expression = "-{{a}} * 0" },
+        };
+        PluginProcessor.ApplyTransforms(transforms, context);
+
+        foreach (var (key, expected) in new (string, string)[]
+        {
+            ("avg", "7"), ("scaled", "4.5"), ("precedence", "14"), ("power", "512"), ("mod", "2"),
+            ("rounded", "3.33"), ("nested", "8"), ("floorVal", "1"), ("ceilVal", "2"), ("powVal", "1024"),
+            ("floatSum", "0.3"), ("negativeZero", "0")
+        })
+        {
+            Check(context.TryGetValue(key, out var actual) && actual == expected, $"calc {key} 结果错误：{actual}");
+        }
+
+        foreach (var (name, expression, inputs) in new (string, string, Dictionary<string, string>)[]
+        {
+            ("除零", "1 / 0", new() { }),
+            ("缺变量", "{{missing}} + 1", new() { }),
+            ("非数值变量", "{{x}} * 2", new() { ["x"] = "abc" }),
+            ("未知函数", "foo(1)", new() { }),
+            ("括号不匹配", "(1 + 2", new() { }),
+            ("多余字符", "1 +", new() { ["x"] = "1" }),
+        })
+        {
+            var invalidContext = new Dictionary<string, string>(inputs);
+            PluginProcessor.ApplyTransforms(new List<PluginTransform>
+            {
+                new() { TargetVar = "bad", Function = "calc", Expression = expression }
+            }, invalidContext);
+            Check(invalidContext["bad"] == PluginConstants.STATUS_UNKNOWN, $"calc 非法表达式（{name}）未标记为未知");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static Task PluginLoggerTest()
+    {
+        string logDir = PluginLogger.LogDirectory;
+        Directory.CreateDirectory(logDir);
+        string todayPath = PluginLogger.CurrentLogPath;
+        string yesterdayPath = Path.Combine(logDir, $"plugin-{DateTime.Today.AddDays(-1):yyyy-MM-dd}.log");
+        string oldPath = Path.Combine(logDir, "plugin-2000-01-01.log");
+
+        bool todayExisted = File.Exists(todayPath);
+        bool yesterdayExisted = File.Exists(yesterdayPath);
+        File.WriteAllText(oldPath, "old");
+        File.WriteAllText(yesterdayPath, "yesterday");
+
+        PluginLogger.CleanupOldLogs();
+        Check(!File.Exists(oldPath), "超过 2 天的插件日志未被清理");
+        Check(File.Exists(yesterdayPath), "最近 2 天的插件日志被误删");
+
+        string marker = "PLUGIN_LOG_TEST_" + Guid.NewGuid().ToString("N");
+        PluginLogger.Info("Test/instance", marker);
+        Check(File.Exists(todayPath) && File.ReadAllText(todayPath).Contains(marker), "当天插件日志未写入");
+
+        string sanitized = PluginLogger.SanitizeUrl("https://api.example.com/v1/quote?token=secret&symbol=BTC");
+        Check(sanitized == "https://api.example.com/v1/quote?token=***&symbol=***", "插件日志 URL 查询参数未脱敏：" + sanitized);
+
+        try
+        {
+            if (File.Exists(oldPath)) File.Delete(oldPath);
+            if (!yesterdayExisted && File.Exists(yesterdayPath)) File.Delete(yesterdayPath);
+            if (!todayExisted && File.Exists(todayPath)) File.Delete(todayPath);
+        }
+        catch { }
+
         return Task.CompletedTask;
     }
 

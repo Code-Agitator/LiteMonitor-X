@@ -184,6 +184,10 @@ namespace LiteMonitor.src.Plugins
         // [New] Simplified Key-Value Map for Thresholds (e.g. { "0": "0", "80": "2" })
         [JsonPropertyName("value_map")]
         public Dictionary<string, string>? ValueMap { get; set; }
+
+        // For calc (支持 {{var}} 代入后的算术表达式)
+        [JsonPropertyName("expression")]
+        public string Expression { get; set; } = "";
     }
 
     public class PluginOutput

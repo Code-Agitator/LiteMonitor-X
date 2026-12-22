@@ -233,6 +233,7 @@
     "__Comment_Page6__": "--- 6. 插件管理 (PluginPage) ---",
     "Plugins": "插件管理",
     "PluginDevGuide": "📖插件开发指南",
+    "PluginViewLog": "📝插件运行日志",
     "PluginHint": "⚠️说明：如需修改插件的显示名称或排序，请开启插件后前往 [监控项显示] 页面设置",
     "PluginNoInstances": "暂无插件实例",
     "PluginCreateCopy": "创建副本",

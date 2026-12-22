@@ -169,9 +169,19 @@ namespace LiteMonitor.src.Plugins
             try
             {
                 var results = await Task.WhenAll(tasks);
+
+                if (token.IsCancellationRequested)
+                {
+                    PluginLogger.Info(inst, "本轮执行已取消");
+                    return false;
+                }
+
+                int successCount = results.Count(x => x);
+                PluginLogger.Info(inst, $"本轮执行完成: {successCount}/{targets.Count} 个目标成功");
+
                 // If any target succeeded, we consider it a partial success (or maybe we require all? let's be lenient for retry logic)
                 // If ALL failed, return false to trigger fast retry.
-                return results.Any(x => x);
+                return successCount > 0;
             }
             catch (OperationCanceledException) { return false; }
         }
@@ -206,6 +216,7 @@ namespace LiteMonitor.src.Plugins
                     resultRaw = await FetchRawAsync(step.Method, url, body, resolvedHeaders, step.ResponseEncoding, token);
                     sw.Stop();
                     inputs["__latency__"] = sw.ElapsedMilliseconds.ToString();
+                    PluginLogger.Info(inst, $"{tmpl.Execution.Type} 请求成功: {tmpl.Execution.Method} {PluginLogger.SanitizeUrl(url)} ({sw.ElapsedMilliseconds} ms)");
                 }
 
                 if (tmpl.Execution.Type == "api_json" || tmpl.Execution.Type == "chain")
@@ -257,6 +268,11 @@ namespace LiteMonitor.src.Plugins
             }
         }
 
+        private static string TargetTag(string keySuffix)
+        {
+            return string.IsNullOrEmpty(keySuffix) ? "" : $" (目标 #{keySuffix.TrimStart('.')})";
+        }
+
         private async Task ExecuteStepAsync(PluginInstanceConfig inst, PluginExecutionStep step, Dictionary<string, string> context, string keySuffix, System.Threading.CancellationToken token)
         {
             if (!step.ContinueOnError)
@@ -278,23 +294,27 @@ namespace LiteMonitor.src.Plugins
             {
                 // 请求超时也允许回退，但用户停用插件或退出时的取消必须继续传播。
                 token.ThrowIfCancellationRequested();
-                Debug.WriteLine($"Step {step.Id} fallback: {ex.Message}");
+                PluginLogger.Warn(inst, $"步骤 '{step.Id}'{TargetTag(keySuffix)} 失败，继续执行后续备用步骤: {ex.Message}");
             }
         }
 
         private async Task ExecuteStepCoreAsync(PluginInstanceConfig inst, PluginExecutionStep step, Dictionary<string, string> context, string keySuffix, System.Threading.CancellationToken token)
         {
+            var stepWatch = System.Diagnostics.Stopwatch.StartNew();
+            string sanitizedUrl = "";
             try {
                 // 0. Check Skip Condition
                 if (!string.IsNullOrEmpty(step.SkipIfSet))
                 {
                     if (context.TryGetValue(step.SkipIfSet, out var val) && !string.IsNullOrEmpty(val))
                     {
+                        PluginLogger.Info(inst, $"步骤 '{step.Id}'{TargetTag(keySuffix)} 被跳过（{step.SkipIfSet} 已有值）");
                         return; // Skip this step
                     }
                 }
 
                 string url = PluginProcessor.ResolveTemplate(step.Url, context);
+                sanitizedUrl = PluginLogger.SanitizeUrl(url);
 
                 // [Fix] Check for invalid parameters in URL (e.g. "?") to prevent downstream errors
                 if (url.Contains(PluginConstants.STATUS_UNKNOWN) || url.Contains(PluginConstants.STATUS_ERROR))
@@ -406,7 +426,7 @@ namespace LiteMonitor.src.Plugins
                     // [Optimization] Prevent large blobs from polluting cache (limit 500KB)
                     if (resultRaw != null && resultRaw.Length > 500 * 1024)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Plugin response too large to cache ({resultRaw.Length} bytes). Key: {cacheKey}");
+                        PluginLogger.Warn(inst, $"步骤 '{step.Id}'{TargetTag(keySuffix)} 响应过大（{resultRaw.Length} 字符），未写入缓存");
                     }
                     else
                     {
@@ -430,6 +450,9 @@ namespace LiteMonitor.src.Plugins
                         };
                     }
                 }
+
+                stepWatch.Stop();
+                PluginLogger.Info(inst, $"步骤 '{step.Id}'{TargetTag(keySuffix)} 成功: {step.Method} {sanitizedUrl} ({stepWatch.ElapsedMilliseconds} ms{(hit ? "，命中缓存" : "")})");
             }
             catch (OperationCanceledException)
             {
@@ -437,8 +460,9 @@ namespace LiteMonitor.src.Plugins
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Step {step.Id} Error: {ex.Message}");
-                throw; 
+                if (token.IsCancellationRequested) throw;
+                PluginLogger.Error(inst, $"步骤 '{step.Id}'{TargetTag(keySuffix)} 失败: {step.Method} {sanitizedUrl}", ex);
+                throw;
             }
         }
 
@@ -549,11 +573,14 @@ namespace LiteMonitor.src.Plugins
                 }
                 return Encoding.UTF8.GetString(bytes);
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Error] {url} {ex.Message}");
-                // Log($"[Error] {url} {ex.Message}");
-                throw;
+                // 请求失败由调用方（步骤或实例执行）统一记录日志。
+                throw new Exception($"HTTP 请求失败: {ex.Message}", ex);
             }
         }
 
@@ -627,7 +654,14 @@ namespace LiteMonitor.src.Plugins
 
                 // 1. Value Injection
                 string val = PluginProcessor.ResolveTemplate(output.Format, inputs);
-                if (string.IsNullOrEmpty(val)) val = PluginConstants.STATUS_EMPTY;
+                if (string.IsNullOrEmpty(val))
+                {
+                    val = PluginConstants.STATUS_EMPTY;
+                }
+                else if (val == PluginConstants.STATUS_UNKNOWN)
+                {
+                    PluginLogger.Warn(inst, $"输出 '{output.Key}'{TargetTag(keySuffix)} 的值为未知（❓）");
+                }
                 
                 // [Optimization] Check existing value to avoid string churn
                 string currentVal = InfoService.Instance.GetValue(keys.InjectKey);
@@ -740,7 +774,7 @@ namespace LiteMonitor.src.Plugins
                     }
                     catch (Exception lblEx)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Label resolution failed during error handling: {lblEx.Message}");
+                        PluginLogger.Warn(inst, $"错误状态下解析输出标签失败: {lblEx.Message}");
                         // [Fix] Fallback to raw pattern if template resolution fails, to avoid showing raw keys like DASH.GitHub.0.stats
                         try 
                         {
@@ -759,7 +793,7 @@ namespace LiteMonitor.src.Plugins
                     }
                 }
             }
-            System.Diagnostics.Debug.WriteLine($"Plugin exec error ({inst.Id}): {ex.Message}");
+            PluginLogger.Error(inst, $"执行异常{TargetTag(keySuffix)}", ex);
         }
 
         private Dictionary<string, string> ResolveHeaders(Dictionary<string, string> headers, Dictionary<string, string> context)

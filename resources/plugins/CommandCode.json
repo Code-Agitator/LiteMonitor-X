@@ -1,0 +1,80 @@
+{
+    "id": "CommandCodeGo",
+    "meta": {
+        "name": "Command Code 额度监控",
+        "version": "1.0",
+        "author": "LiteMonitor",
+        "description": "监控 Command Code 订阅（Go / GOAT / Pro / Max / Ultra / Teams Pro / Provider）的额度消耗：官方 billing/credits 接口返回 5 小时(fiveHour)、周(weekly)、月(monthly) 三道滚动窗口的 used/cap 与月度剩余 credits，携带 Command Code 的 API Key 即可。"
+    },
+    "inputs": [
+        {
+            "key": "api_key",
+            "label": "API Key",
+            "type": "text",
+            "default": "",
+            "placeholder": "Command Code 账号的 API Key（cmd login 用的那把，或控制台生成的 key）",
+            "scope": "global"
+        }
+    ],
+    "execution": {
+        "type": "chain",
+        "interval": 300,
+        "steps": [
+            {
+                "id": "fetch_usage",
+                "url": "https://api.commandcode.ai/alpha/billing/credits",
+                "method": "GET",
+                "headers": {
+                    "Authorization": "Bearer {{api_key}}",
+                    "Accept": "application/json"
+                },
+                "response_format": "json",
+                "extract": {
+                    "fh_used": "windowLimits.fiveHour.used",
+                    "fh_cap": "windowLimits.fiveHour.cap",
+                    "wk_used": "windowLimits.weekly.used",
+                    "wk_cap": "windowLimits.weekly.cap"
+                },
+                "process": [
+                    {
+                        "var": "rolling",
+                        "function": "calc",
+                        "expression": "round({{fh_used}} / {{fh_cap}} * 100, 1)"
+                    },
+                    {
+                        "var": "weekly_usage",
+                        "function": "calc",
+                        "expression": "round({{wk_used}} / {{wk_cap}} * 100, 1)"
+                    }
+                ]
+            }
+        ]
+    },
+    "outputs": [
+        {
+            "key": "rolling",
+            "label": "5小时窗口",
+            "short_label": "5H",
+            "format_val": "{{rolling}}",
+            "unit": "%"
+        },
+        {
+            "key": "weekly",
+            "label": "本周窗口",
+            "short_label": "周",
+            "format_val": "{{weekly_usage}}",
+            "unit": "%"
+        }
+    ],
+    "_docs": {
+        "接口来源": "Command Code 官方额度接口：GET https://api.commandcode.ai/alpha/billing/credits，Header 带 Authorization: Bearer <Command Code 的 API Key>。该地址由 dsh-commandcode-quota 插件 README 标明为「official endpoint」，取代早期版本里猜测的 /inference/go/v1/usage 路由。",
+        "返回结构": "公开文档可确认的字段：windowLimits.fiveHour.{used,cap}、windowLimits.weekly.{used,cap}、monthlyCredits（本月剩余 credits）。个别字段的完整层级（如月度已用、重置时间戳的准确键名，可能是 resetAt / resetsAt / windowLimits.monthly.*）以你账号实际返回为准——先用 curl 打一次看 keys，再按 keys 调整 extract 路径。",
+        "额度含义": "接口直接给出金额型 used/cap，而不是 OpenCode Go 那种已用百分比：fiveHour=任意连续 5 小时可消耗 credits 上限；weekly=任意连续 7 天上限；两者都从第一笔请求开始滚动计时，不按自然日重置。monthlyCredits 对应当前主力模型档位的月度剩余额度。",
+        "月度额度池换算": "月额度按计费周期重置、不结转。Go/GOAT/Pro 各档月度池不同（例如 GOAT 文档参考值：月费 10、monthlyCredits 70、5 小时上限 14、周上限 35）。本配置通过 calc 将 used/cap 换算为百分比展示。",
+        "档位切换": "面板识别 Go / GOAT / Pro / Max / Ultra / Teams Pro 等档位，窗口上限以接口返回为准。窗口上限数字会随档位变化，若你切了主力模型档位，监控里的 cap 会自动跟着变；月度池数字则需要在面板侧同步换算。",
+        "告警建议": "把阈值告警设在 fh_used / fh_cap >= 0.8 或 wk_used / wk_cap >= 0.8，比只看月度剩余更早发现撞墙。月度剩余可另设 monthly_credits <= 5 的告警。",
+        "鉴权说明": "用订阅者本人的 API Key（cmd login 写入的凭据，或控制台生成的 key）。Go 档（1 美元/月）官方不提供 API 访问权限，因此该档下这个接口拿不到数据，监控会显示抓取失败，属正常。凭据有效但账号无对应订阅会返回 401/403。",
+        "轮询建议": "5 小时窗口 5 分钟一次足够；只看月度进度的话可把 interval 调到 900 或 1800，减少无效请求。",
+        "不适用场景": "本配置只覆盖 Command Code 订阅额度窗口，不能用来显示 Console 余额、Provider 侧按量账单或其他模型的独立计价。"
+    }
+}

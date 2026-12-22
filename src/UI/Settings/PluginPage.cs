@@ -131,13 +131,30 @@ namespace LiteMonitor.src.UI.SettingsPage
             // [Fix] Prevent singleton pollution by avoiding Settings.Load() fallback
             var instances = Config?.PluginInstances;
             
-            // 1. Hint Note with Link
+            // 1. Hint Note with Links
             var linkDoc = new LiteLink(LanguageManager.T("Menu.PluginDevGuide"), () => {
-                try { 
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Diorser/LiteMonitor/blob/master/resources/plugins/PLUGIN_DEV_GUIDE.md") { UseShellExecute = true }); 
+                try {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Code-Agitator/LiteMonitor-X/blob/master/resources/plugins/PLUGIN_DEV_GUIDE.md") { UseShellExecute = true });
                 } catch { }
             });
-            var hintRow = new LiteActionRow(LanguageManager.T("Menu.PluginHint"), linkDoc);
+
+            var linkLog = new LiteLink(LanguageManager.T("Menu.PluginViewLog"), () => PluginLogger.OpenLogFile());
+            linkLog.Margin = UIUtils.S(new Padding(12, 0, 0, 0));
+
+            var hintLinks = new FlowLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                BackColor = Color.Transparent,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
+            hintLinks.Controls.Add(linkDoc);
+            hintLinks.Controls.Add(linkLog);
+
+            var hintRow = new LiteActionRow(LanguageManager.T("Menu.PluginHint"), hintLinks);
 
             hintRow.Dock = DockStyle.Top;
             _container.Controls.Add(hintRow);

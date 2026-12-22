@@ -233,6 +233,7 @@
     "__Comment_Page6__": "--- 6. Plugins (PluginPage) ---",
     "Plugins": "Plugins",
     "PluginDevGuide": "Dev Guide",
+    "PluginViewLog": "📝Plugin Log",
     "PluginHint": "⚠️Tip: Change name/unit/order in [Monitor Items] page.",
     "PluginNoInstances": "No Plugins",
     "PluginCreateCopy": "Create Copy",

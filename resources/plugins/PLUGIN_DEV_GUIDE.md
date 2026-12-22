@@ -268,6 +268,35 @@ LiteMonitor 的插件是一个 **`.json` 文本文件**，存放在 `resources/p
 }
 ```
 
+**6. `calc` (公式计算)**
+*   用途：对提取到的数值做四则运算、单位换算、平均值等计算。
+*   步骤：先按 `{{变量}}` 模板语法替换 `expression` 中的变量，再计算表达式，结果保存到 `var`。`source` 可不填。
+*   运算符：`+` `-` `*` `/` `%` `^`（幂），支持括号和一元正负号。
+*   内置函数：`round(x)` / `round(x, 小数位)`、`abs(x)`、`floor(x)`、`ceil(x)`、`min(...)`、`max(...)`、`pow(x, y)`。
+*   结果最多保留 10 位小数并去掉末尾多余的 0；除零、变量缺失或表达式非法时结果为 `❓`。
+
+```json
+"process": [
+  {
+    "var": "avg_price",
+    "function": "calc",
+    "expression": "({{price}} + {{high}} + {{low}}) / 3"
+  },
+  {
+    "var": "change_percent",
+    "function": "calc",
+    "expression": "round(({{price}} - {{open}}) / {{open}} * 100, 2)"
+  }
+]
+```
+
+```json
+"outputs": [
+  { "key": "avg", "label": "均价", "format_val": "{{avg_price}}" },
+  { "key": "change", "label": "涨幅", "format_val": "{{change_percent}}%", "unit": "" }
+]
+```
+
 ### 4.6 Outputs (显示结果)
 最后一步，告诉 LiteMonitor 在任务栏显示什么。
 
@@ -416,6 +445,9 @@ LiteMonitor 支持更丰富的模版逻辑，让你的插件更智能。
 ---
 
 ## 6. 常见问题 (FAQ)
+
+**Q: 插件运行异常怎么排查？**
+A: 插件运行日志保存在程序目录的 `logs/plugin-YYYY-MM-DD.log`，只保留最近 2 天（今天和昨天）。可在设置 → 插件管理 页面点击“插件运行日志”直接打开。日志会记录插件加载、启停、请求步骤与耗时、错误原因、失败重试和缓存状态；为避免泄露密钥，日志里的 URL 查询参数值会显示为 `***`。
 
 **Q: 为什么显示 "❌" (Error)?**
 A: 通常是网络请求失败。请检查 URL 是否正确，或者 API 是否需要翻墙。

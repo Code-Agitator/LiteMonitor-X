@@ -5,8 +5,7 @@
 A lightweight and fully customizable **Windows hardware monitor** — track CPU, GPU, memory, disk, and network statistics in real time.
 
 > 🟢 **Download latest version:**  
-> [📦 GitHub Releases → LiteMonitor Latest](https://github.com/Diorser/LiteMonitor/releases/latest)  
-> [⏬ Download Website](https://litemonitor.cn/)
+> [📦 GitHub Releases → LiteMonitor Latest](https://github.com/Code-Agitator/LiteMonitor-X/releases/latest)
 
 LiteMonitor is a modern **Windows desktop system monitoring tool**.  
 It supports horizontal/vertical display, multiple languages, theme switching, transparency, adaptive DPI scaling, and three-level color alerts — in a clean and highly configurable interface.
@@ -62,7 +61,7 @@ It supports horizontal/vertical display, multiple languages, theme switching, tr
 
 ## 📦 Installation
 
-1. Download from [GitHub Releases](https://github.com/Diorser/LiteMonitor/releases)
+1. Download from [GitHub Releases](https://github.com/Code-Agitator/LiteMonitor-X/releases)
 2. Extract and run `LiteMonitor.exe`
 3. The app automatically loads the correct theme & language
 
@@ -160,7 +159,7 @@ Example:
 
 ### Build
 ```bash
-git clone https://github.com/Diorser/LiteMonitor.git
+git clone https://github.com/Code-Agitator/LiteMonitor-X.git
 cd LiteMonitor
 dotnet build -c Release
 ```
@@ -179,7 +178,7 @@ Released under the **MIT License** (free for personal & commercial use).
 
 ## 💬 Contact
 **Author:** Diorser  
-**GitHub:** https://github.com/Diorser/LiteMonitor
+**GitHub:** https://github.com/Code-Agitator/LiteMonitor-X
 
 ---
 

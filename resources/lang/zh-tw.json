@@ -231,6 +231,7 @@
     "__Comment_Page6__": "--- 6. 插件管理 (PluginPage) ---",
     "Plugins": "插件管理",
     "PluginDevGuide": "插件開發規範",
+    "PluginViewLog": "📝插件執行日誌",
     "PluginHint": "⚠️說明：如需修改插件的顯示名稱、單位或排序，請前往 [監控項顯示] 設定頁面",
     "PluginNoInstances": "暫無插件實例",
     "PluginCreateCopy": "建立副本",

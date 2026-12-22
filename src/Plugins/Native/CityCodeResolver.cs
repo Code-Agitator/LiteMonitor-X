@@ -11,8 +11,8 @@ namespace LiteMonitor.src.Plugins.Native
 {
     public static class CityCodeResolver
     {
-        // TODO: 用户需要将生成的 city_code_v8.json 上传到 Cloudflare Pages，并替换此处的 URL
-        private const string JSON_DB_URL = "https://litemonitor.cn/update/CityCode.json";
+        // 城市编码库托管在本仓库的 resources 目录
+        private const string JSON_DB_URL = "https://raw.githubusercontent.com/Code-Agitator/LiteMonitor-X/master/resources/CityCode.json";
         
         // Memory Cache
         private static Dictionary<string, List<List<string>>> _db = null;
@@ -147,6 +147,7 @@ namespace LiteMonitor.src.Plugins.Native
                     
                     var json = await client.GetStringAsync(JSON_DB_URL);
                     var rawDb = JsonSerializer.Deserialize<Dictionary<string, List<List<string>>>>(json);
+                    PluginLogger.Info("CityCodeResolver", $"城市编码库加载成功: {rawDb?.Count ?? 0} 项");
 
                     // [Optimization] Intern strings in the DB to reduce memory usage
                     // Many cities share the same province name, and many districts share the same city name
@@ -174,7 +175,7 @@ namespace LiteMonitor.src.Plugins.Native
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CityCodeResolver] Load DB Failed: {ex.Message}");
+                PluginLogger.Error("CityCodeResolver", $"城市编码库加载失败: {PluginLogger.SanitizeUrl(JSON_DB_URL)}", ex);
             }
             finally
             {

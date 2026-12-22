@@ -29,17 +29,15 @@ namespace LiteMonitor.src.SystemServices
         // 建议把最快的 Gitee/国内源放在第一个
         private readonly string[] _driverPackageUrls = new[]
         {
-            "https://gitee.com/Diorser/LiteMonitor/raw/master/resources/assets/driver.zip",
-            "https://litemonitor.cn/update/driver.zip", 
-            "https://github.com/Diorser/LiteMonitor/raw/master/resources/assets/driver.zip" 
+            "https://gitee.com/Code-Agitator/LiteMonitor-X/raw/master/resources/assets/driver.zip",
+            "https://github.com/Code-Agitator/LiteMonitor-X/raw/master/resources/assets/driver.zip"
         };
 
         // ★★★ [新增] PresentMon 下载源 (FPS 单独下载用) ★★★
         private readonly string[] _presentMonUrls = new[]
         {
-            "https://gitee.com/Diorser/LiteMonitor/raw/master/resources/assets/LiteMonitorFPS.exe",
-            "https://litemonitor.cn/update/LiteMonitorFPS.exe",
-            "https://github.com/Diorser/LiteMonitor/raw/master/resources/assets/LiteMonitorFPS.exe"
+            "https://gitee.com/Code-Agitator/LiteMonitor-X/raw/master/resources/assets/LiteMonitorFPS.exe",
+            "https://github.com/Code-Agitator/LiteMonitor-X/raw/master/resources/assets/LiteMonitorFPS.exe"
         };
         
         // 缓存当前的下载任务，避免并发重复弹窗

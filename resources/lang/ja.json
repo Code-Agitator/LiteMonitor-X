@@ -234,6 +234,7 @@
     "__Comment_Page6__": "--- 6. プラグイン (PluginPage) ---",
     "Plugins": "プラグイン管理",
     "PluginDevGuide": "開発ガイド",
+    "PluginViewLog": "📝プラグインログ",
     "PluginHint": "⚠️ヒント: 名前/単位/順序は[表示項目]で変更してください。",
     "PluginNoInstances": "プラグインなし",
     "PluginCreateCopy": "コピー作成",
