@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -118,6 +119,9 @@ namespace LiteMonitor.src.Plugins
                     case "threshold_switch":
                         val = ApplyThresholdSwitch(val, t);
                         break;
+                    case "duration_until":
+                        val = ApplyDurationUntil(val, t);
+                        break;
                 }
 
                 context[t.TargetVar] = val;
@@ -196,6 +200,56 @@ namespace LiteMonitor.src.Plugins
                 return t.Map[val];
             }
             return val;
+        }
+
+        private static string ApplyDurationUntil(string val, PluginTransform t)
+        {
+            if (!TryParseTimestamp(val, out DateTimeOffset target))
+            {
+                PluginLogger.Warn("PluginProcessor", $"duration_until 时间无效 (var={t.TargetVar}, value={val})");
+                return PluginConstants.STATUS_UNKNOWN;
+            }
+
+            TimeSpan remaining = target - DateTimeOffset.UtcNow;
+            if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
+
+            string format = (t.Format ?? "").Trim().ToLowerInvariant();
+            if (format == "d")
+            {
+                long days = (long)Math.Ceiling(remaining.TotalDays);
+                return $"{days}d";
+            }
+
+            // 默认 hm：XhXm（分钟补零）
+            long totalMinutes = (long)Math.Floor(remaining.TotalMinutes);
+            long hours = totalMinutes / 60;
+            long minutes = totalMinutes % 60;
+            return $"{hours}h{minutes:00}m";
+        }
+
+        private static bool TryParseTimestamp(string val, out DateTimeOffset target)
+        {
+            target = default;
+            if (string.IsNullOrWhiteSpace(val)) return false;
+
+            if (double.TryParse(val.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double numeric)
+                && double.IsFinite(numeric))
+            {
+                // 兼容秒级与毫秒级 Unix 时间戳
+                double ms = Math.Abs(numeric) < 1e11 ? numeric * 1000 : numeric;
+                if (ms >= 0 && ms <= 253402300799999d)
+                {
+                    target = DateTimeOffset.FromUnixTimeMilliseconds((long)ms);
+                    return true;
+                }
+                return false;
+            }
+
+            return DateTimeOffset.TryParse(
+                val.Trim(),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out target);
         }
 
         private static string ApplyThresholdSwitch(string val, PluginTransform t)

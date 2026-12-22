@@ -126,7 +126,7 @@ namespace LiteMonitor
                     var context = new DownloadContext
                     {
                         Title = isZh ? "发现新版本！" : "New Version!",
-                        VersionLabel = $"⚡️LiteMonitor_v{latest}",
+                        VersionLabel = $"⚡️LiteMonitor-X_v{latest}",
                         Description = $"更新日志：\n{changelog} \n更新日期：\n{releaseDate}\n\nGitHub：https://github.com/Code-Agitator/LiteMonitor-X",
                         Urls = sortedUrls.ToArray(),
                         SavePath = Path.Combine(AppContext.BaseDirectory, "resources", "update.zip"),

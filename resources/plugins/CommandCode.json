@@ -2,9 +2,9 @@
     "id": "CommandCodeGo",
     "meta": {
         "name": "Command Code 额度监控",
-        "version": "1.0",
-        "author": "LiteMonitor",
-        "description": "监控 Command Code 订阅（Go / GOAT / Pro / Max / Ultra / Teams Pro / Provider）的额度消耗：官方 billing/credits 接口返回 5 小时(fiveHour)、周(weekly)、月(monthly) 三道滚动窗口的 used/cap 与月度剩余 credits，携带 Command Code 的 API Key 即可。"
+        "version": "1.1",
+        "author": "LiteMonitor-X",
+        "description": "监控 Command Code 订阅（Go / GOAT / Pro / Max / Ultra / Teams Pro / Provider）的额度消耗：5 小时(fiveHour)、周(weekly)、月(monthly) 三道窗口的已用百分比，以及 5 小时 / 周 / 月窗口的充值剩余时间。"
     },
     "inputs": [
         {
@@ -19,11 +19,13 @@
     "execution": {
         "type": "chain",
         "interval": 300,
+        "min_interval": 60,
         "steps": [
             {
-                "id": "fetch_usage",
+                "id": "fetch_credits",
                 "url": "https://api.commandcode.ai/alpha/billing/credits",
                 "method": "GET",
+                "timeout_seconds": 30,
                 "headers": {
                     "Authorization": "Bearer {{api_key}}",
                     "Accept": "application/json"
@@ -32,8 +34,11 @@
                 "extract": {
                     "fh_used": "windowLimits.fiveHour.used",
                     "fh_cap": "windowLimits.fiveHour.cap",
+                    "fh_reset_at": "windowLimits.fiveHour.resetAt",
                     "wk_used": "windowLimits.weekly.used",
-                    "wk_cap": "windowLimits.weekly.cap"
+                    "wk_cap": "windowLimits.weekly.cap",
+                    "wk_reset_at": "windowLimits.weekly.resetAt",
+                    "month_remaining": "credits.monthlyCredits"
                 },
                 "process": [
                     {
@@ -45,6 +50,63 @@
                         "var": "weekly_usage",
                         "function": "calc",
                         "expression": "round({{wk_used}} / {{wk_cap}} * 100, 1)"
+                    },
+                    {
+                        "var": "fh_reset",
+                        "source": "fh_reset_at",
+                        "function": "duration_until",
+                        "format": "hm"
+                    },
+                    {
+                        "var": "wk_reset",
+                        "source": "wk_reset_at",
+                        "function": "duration_until",
+                        "format": "d"
+                    }
+                ]
+            },
+            {
+                "id": "fetch_usage",
+                "url": "https://api.commandcode.ai/alpha/usage/summary",
+                "method": "GET",
+                "timeout_seconds": 30,
+                "cache_minutes": 30,
+                "headers": {
+                    "Authorization": "Bearer {{api_key}}",
+                    "Accept": "application/json"
+                },
+                "response_format": "json",
+                "extract": {
+                    "month_used": "totalMonthlyCredits"
+                },
+                "process": [
+                    {
+                        "var": "monthly_usage",
+                        "function": "calc",
+                        "expression": "round({{month_used}} / ({{month_used}} + {{month_remaining}}) * 100, 1)"
+                    }
+                ]
+            },
+            {
+                "id": "fetch_subscription",
+                "url": "https://api.commandcode.ai/alpha/billing/subscriptions",
+                "method": "GET",
+                "timeout_seconds": 30,
+                "cache_minutes": 30,
+                "headers": {
+                    "Authorization": "Bearer {{api_key}}",
+                    "Accept": "application/json"
+                },
+                "response_format": "json",
+                "extract": {
+                    "month_reset_at": "data.currentPeriodEnd"
+                },
+                "process": [
+                    {
+                        "var": "month_reset",
+                        "source": "month_reset_at",
+                        "function": "duration_until",
+                        "format": "d"
                     }
                 ]
             }
@@ -64,17 +126,44 @@
             "short_label": "周",
             "format_val": "{{weekly_usage}}",
             "unit": "%"
+        },
+        {
+            "key": "monthly",
+            "label": "月窗口",
+            "short_label": "月",
+            "format_val": "{{monthly_usage}}",
+            "unit": "%"
+        },
+        {
+            "key": "fh_reset",
+            "label": "5小时重置剩余时间",
+            "short_label": "5H重置",
+            "format_val": "({{fh_reset}})",
+            "unit": ""
+        },
+        {
+            "key": "wk_reset",
+            "label": "周重置剩余",
+            "short_label": "周重置",
+            "format_val": "{{wk_reset}}",
+            "unit": ""
+        },
+        {
+            "key": "month_reset",
+            "label": "月重置剩余时间",
+            "short_label": "月重置",
+            "format_val": "{{month_reset}}",
+            "unit": ""
         }
     ],
     "_docs": {
-        "接口来源": "Command Code 官方额度接口：GET https://api.commandcode.ai/alpha/billing/credits，Header 带 Authorization: Bearer <Command Code 的 API Key>。该地址由 dsh-commandcode-quota 插件 README 标明为「official endpoint」，取代早期版本里猜测的 /inference/go/v1/usage 路由。",
-        "返回结构": "公开文档可确认的字段：windowLimits.fiveHour.{used,cap}、windowLimits.weekly.{used,cap}、monthlyCredits（本月剩余 credits）。个别字段的完整层级（如月度已用、重置时间戳的准确键名，可能是 resetAt / resetsAt / windowLimits.monthly.*）以你账号实际返回为准——先用 curl 打一次看 keys，再按 keys 调整 extract 路径。",
-        "额度含义": "接口直接给出金额型 used/cap，而不是 OpenCode Go 那种已用百分比：fiveHour=任意连续 5 小时可消耗 credits 上限；weekly=任意连续 7 天上限；两者都从第一笔请求开始滚动计时，不按自然日重置。monthlyCredits 对应当前主力模型档位的月度剩余额度。",
-        "月度额度池换算": "月额度按计费周期重置、不结转。Go/GOAT/Pro 各档月度池不同（例如 GOAT 文档参考值：月费 10、monthlyCredits 70、5 小时上限 14、周上限 35）。本配置通过 calc 将 used/cap 换算为百分比展示。",
-        "档位切换": "面板识别 Go / GOAT / Pro / Max / Ultra / Teams Pro 等档位，窗口上限以接口返回为准。窗口上限数字会随档位变化，若你切了主力模型档位，监控里的 cap 会自动跟着变；月度池数字则需要在面板侧同步换算。",
-        "告警建议": "把阈值告警设在 fh_used / fh_cap >= 0.8 或 wk_used / wk_cap >= 0.8，比只看月度剩余更早发现撞墙。月度剩余可另设 monthly_credits <= 5 的告警。",
-        "鉴权说明": "用订阅者本人的 API Key（cmd login 写入的凭据，或控制台生成的 key）。Go 档（1 美元/月）官方不提供 API 访问权限，因此该档下这个接口拿不到数据，监控会显示抓取失败，属正常。凭据有效但账号无对应订阅会返回 401/403。",
-        "轮询建议": "5 小时窗口 5 分钟一次足够；只看月度进度的话可把 interval 调到 900 或 1800，减少无效请求。",
+        "接口来源": "Command Code 官方额度接口（均需 Header Authorization: Bearer <API Key>）：GET https://api.commandcode.ai/alpha/billing/credits（5 小时/周窗口与剩余月度积分）、GET https://api.commandcode.ai/alpha/usage/summary（本周期已用月度积分 totalMonthlyCredits）、GET https://api.commandcode.ai/alpha/billing/subscriptions（订阅周期结束时间 data.currentPeriodEnd）。",
+        "返回结构": "credits：windowLimits.fiveHour.{used,cap,resetAt}、windowLimits.weekly.{used,cap,resetAt}、credits.monthlyCredits；usage/summary：totalMonthlyCredits；subscriptions：data.currentPeriodEnd。resetAt 为毫秒时间戳，currentPeriodEnd 为 ISO 时间字符串，duration_until 两种格式都能解析。",
+        "月度窗口": "本周期已用 month_used = usage.totalMonthlyCredits；周期总额度 = 已用 + 剩余 credits.monthlyCredits；月窗口百分比 = 已用 /（已用 + 剩余）× 100。月重置时间取订阅的 currentPeriodEnd。",
+        "重置倒计时": "5 小时窗口剩余时间格式 XhXm（如 3h05m），周/月窗口剩余天数格式 Xd（不足一天按 1d 显示，已过期显示 0d/0h00m）。重置时间由接口返回的 resetAt / currentPeriodEnd 实时计算。",
+        "缓存与超时": "usage/summary 和 subscriptions 是较慢的重查询，分别缓存 30 分钟；三步请求超时均为 30 秒，失败时由插件调度自动重试。",
+        "告警建议": "把阈值告警设在 5 小时窗口或周窗口 >= 80% 时提醒，比只看月度剩余更早发现撞墙。",
+        "鉴权说明": "用订阅者本人的 API Key（cmd login 写入的凭据，或控制台生成的 key）。Go 档（1 美元/月）官方不提供 API 访问权限，因此该档下接口拿不到数据，监控会显示抓取失败，属正常。凭据有效但账号无对应订阅会返回 401/403。",
         "不适用场景": "本配置只覆盖 Command Code 订阅额度窗口，不能用来显示 Console 余额、Provider 侧按量账单或其他模型的独立计价。"
     }
 }

@@ -1,6 +1,6 @@
-# LiteMonitor 插件开发完全指南 (v1.0)
+# LiteMonitor-X 插件开发完全指南 (v1.0)
 
-欢迎使用 LiteMonitor 插件系统！
+欢迎使用 LiteMonitor-X 插件系统！
 
 本指南专为初学者设计，旨在帮助你从零开始编写自己的监控插件。无需精通编程，只需了解基本的 JSON 格式即可上手。
 
@@ -25,7 +25,7 @@
 
 ## 1. 什么是插件？
 
-LiteMonitor 的插件是一个 **`.json` 文本文件**，存放在 `resources/plugins/` 目录下。
+LiteMonitor-X 的插件是一个 **`.json` 文本文件**，存放在 `resources/plugins/` 目录下。
 它告诉程序：
 1.  **去哪里拿数据？** (例如：访问天气 API)
 2.  **怎么处理数据？** (例如：把温度从华氏度转为摄氏度)
@@ -65,7 +65,7 @@ LiteMonitor 的插件是一个 **`.json` 文本文件**，存放在 `resources/p
   ]
 }
 ```
-3.  重启 LiteMonitor 或在设置页面点击“重载插件”。
+3.  重启 LiteMonitor-X 或在设置页面点击“重载插件”。
 4.  在插件设置页，你应该能看到“你好世界”插件，添加它，你的任务栏就会显示 "Hello World!"。
 
 ---
@@ -144,7 +144,8 @@ LiteMonitor 的插件是一个 **`.json` 文本文件**，存放在 `resources/p
       "id": "step1",
       "url": "https://google.com",
       "proxy": "{{proxy_server}}", // (可选) 支持代理，如 "127.0.0.1:7890"
-      "cache_minutes": 0            // (可选) 缓存时间
+      "cache_minutes": 0,           // (可选) 缓存时间
+      "timeout_seconds": 0          // (可选) 单步请求超时秒数，0 表示默认 10 秒
     }
   ]
 }
@@ -297,8 +298,33 @@ LiteMonitor 的插件是一个 **`.json` 文本文件**，存放在 `resources/p
 ]
 ```
 
+**7. `duration_until` (重置/到期倒计时)**
+*   用途：根据接口返回的重置时间或到期时间，计算距离现在的剩余时间。
+*   `source` 填写时间戳变量；支持毫秒/秒级 Unix 时间戳和 ISO 时间字符串（如 `2026-11-01T00:00:00Z`）。
+*   `format` 支持：
+    *   `"hm"`：`XhXm`（分钟补零，例如 `3h05m`）
+    *   `"d"`：`Xd`（按天向上取整，不足一天显示 `1d`，已过期显示 `0d`）
+*   时间无效或缺失时结果为 `❓`。
+
+```json
+"process": [
+  {
+    "var": "fh_reset",
+    "source": "fh_reset_at",
+    "function": "duration_until",
+    "format": "hm"
+  },
+  {
+    "var": "month_reset",
+    "source": "month_reset_at",
+    "function": "duration_until",
+    "format": "d"
+  }
+]
+```
+
 ### 4.6 Outputs (显示结果)
-最后一步，告诉 LiteMonitor 在任务栏显示什么。
+最后一步，告诉 LiteMonitor-X 在任务栏显示什么。
 
 ```json
 "outputs": [
@@ -315,7 +341,7 @@ LiteMonitor 的插件是一个 **`.json` 文本文件**，存放在 `resources/p
 
 **💡 小技巧：高级模版语法**
 
-LiteMonitor 支持更丰富的模版逻辑，让你的插件更智能。
+LiteMonitor-X 支持更丰富的模版逻辑，让你的插件更智能。
 
 **1. Fallback (兜底) 语法 `??`**
 如果变量为空，则使用备用值。支持多级回退和字符串常量。
@@ -459,7 +485,7 @@ A: JSON 解析失败。说明你 `extract` 里的路径写错了，或者 API �
 A: 变量提取成功了，但是那个字段的值是空的。
 
 **Q: 修改了 json 没生效？**
-A: 需要在 LiteMonitor 的插件设置页面操作关闭->保存>启动，或者直接重启软件。
+A: 需要在 LiteMonitor-X 的插件设置页面操作关闭->保存>启动，或者直接重启软件。
 
 **Q: 怎么调试？**
 A: 可以在 `outputs` 里临时加一项，把 `format_val` 设为整个 JSON (`"{{$raw}}"`) 或者中间变量，看看数据到底是什么。

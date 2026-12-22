@@ -3,7 +3,7 @@
   "meta": {
     "name": "GitHub项目监控",
     "version": "1.0",
-    "author": "LiteMonitor",
+    "author": "LiteMonitor-X",
     "description": "监控 GitHub 项目的 Star、Fork、Issues 数量"
   },
   "inputs": [
@@ -11,7 +11,7 @@
       "key": "repo_path",
       "label": "仓库路径",
       "type": "text",
-      "default": "diorser/LiteMonitor",
+      "default": "Code-Agitator/LiteMonitor-X",
       "placeholder": "owner/repo",
       "scope": "target"
     },

@@ -170,7 +170,7 @@ namespace LiteMonitor.src.SystemServices
                 new XElement(ns + "Task",
                     new XAttribute("version", "1.2"),
                     new XElement(ns + "RegistrationInfo",
-                        new XElement(ns + "Description", "LiteMonitor Auto Start")
+                        new XElement(ns + "Description", "LiteMonitor-X Auto Start")
                     ),
                     new XElement(ns + "Triggers",
                         new XElement(ns + "LogonTrigger",

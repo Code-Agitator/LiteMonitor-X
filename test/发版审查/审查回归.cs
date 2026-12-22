@@ -14,6 +14,7 @@ using LiteMonitor.src.Core;
 using LiteMonitor.src.Plugins;
 using LiteMonitor.src.Plugins.Native;
 using LiteMonitor.src.SystemServices;
+using LiteMonitor.src.SystemServices.InfoService;
 using LiteMonitor.src.WebServer;
 using LibreHardwareMonitor.Hardware;
 
@@ -63,6 +64,8 @@ internal static class Program
         await Run("超过上限的请求头不能进入快照处理", HeaderSizeTest);
         await Run("股票代码清洗兼容指数与普通美股", StockTest);
         await Run("插件 calc 公式计算支持变量、优先级与函数", CalcTest);
+        await Run("插件 duration_until 计算重置剩余时间", DurationUntilTest);
+        await Run("CommandCode 插件输出月窗口与各窗口重置倒计时", CommandCodePluginTest);
         await Run("插件运行日志写入并只保留最近两天", PluginLoggerTest);
         await Run("内存和显存的数值与自定义单位一致", MemoryTest);
         await Run("TLS：插件拒绝不可信服务器证书", async () =>
@@ -283,6 +286,112 @@ internal static class Program
         }
 
         return Task.CompletedTask;
+    }
+
+    private static Task DurationUntilTest()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var context = new Dictionary<string, string>
+        {
+            ["reset_ms"] = now.AddHours(2).AddMinutes(30).AddSeconds(40).ToUnixTimeMilliseconds().ToString(),
+            ["reset_iso"] = now.AddHours(2).AddMinutes(30).AddSeconds(40).ToString("O"),
+            ["week_reset"] = now.AddDays(3).AddHours(1).ToUnixTimeMilliseconds().ToString(),
+            ["month_reset"] = now.AddDays(12).AddHours(1).ToString("O"),
+            ["expired"] = now.AddMinutes(-5).ToUnixTimeMilliseconds().ToString(),
+            ["bad_time"] = "not-a-timestamp",
+        };
+        var transforms = new List<PluginTransform>
+        {
+            new() { TargetVar = "hm_ms", SourceVar = "reset_ms", Function = "duration_until", Format = "hm" },
+            new() { TargetVar = "hm_iso", SourceVar = "reset_iso", Function = "duration_until", Format = "hm" },
+            new() { TargetVar = "wk_d", SourceVar = "week_reset", Function = "duration_until", Format = "d" },
+            new() { TargetVar = "mo_d", SourceVar = "month_reset", Function = "duration_until", Format = "d" },
+            new() { TargetVar = "expired_hm", SourceVar = "expired", Function = "duration_until", Format = "hm" },
+            new() { TargetVar = "expired_d", SourceVar = "expired", Function = "duration_until", Format = "d" },
+            new() { TargetVar = "bad", SourceVar = "bad_time", Function = "duration_until", Format = "hm" },
+        };
+        PluginProcessor.ApplyTransforms(transforms, context);
+
+        foreach (var (key, expected) in new (string, string)[]
+        {
+            ("hm_ms", "2h30m"), ("hm_iso", "2h30m"), ("wk_d", "4d"), ("mo_d", "13d"),
+            ("expired_hm", "0h00m"), ("expired_d", "0d"), ("bad", PluginConstants.STATUS_UNKNOWN)
+        })
+        {
+            Check(context.TryGetValue(key, out var actual) && actual == expected, $"duration_until {key} 结果错误：{actual}");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private sealed class CommandCodeHandler : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            string auth = request.Headers.Authorization?.ToString() ?? "";
+            if (auth != "Bearer test-key")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+            }
+
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            string json = request.RequestUri!.AbsolutePath switch
+            {
+                "/alpha/billing/credits" => JsonSerializer.Serialize(new
+                {
+                    credits = new { monthlyCredits = 70 },
+                    windowLimits = new
+                    {
+                        fiveHour = new { used = 10, cap = 100, resetAt = now.AddHours(2).AddMinutes(30).AddSeconds(40).ToUnixTimeMilliseconds() },
+                        weekly = new { used = 20, cap = 100, resetAt = now.AddDays(3).AddHours(1).ToUnixTimeMilliseconds() }
+                    }
+                }),
+                "/alpha/usage/summary" => JsonSerializer.Serialize(new { totalMonthlyCredits = 30 }),
+                "/alpha/billing/subscriptions" => JsonSerializer.Serialize(new { data = new { currentPeriodEnd = now.AddDays(12).AddHours(1).ToString("O") } }),
+                _ => "{}"
+            };
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json")
+            });
+        }
+    }
+
+    private static async Task CommandCodePluginTest()
+    {
+        var template = JsonSerializer.Deserialize<PluginTemplate>(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "CommandCode.json")))!;
+        Check(template.Execution.Steps!.All(s => s.TimeoutSeconds == 30), "CommandCode 步骤超时配置未生效");
+
+        using var executor = new PluginExecutor();
+        var handler = new CommandCodeHandler();
+        var field = typeof(PluginExecutor).GetField("_http", Private)!;
+        ((HttpClient)field.GetValue(executor)!).Dispose();
+        field.SetValue(executor, new HttpClient(handler));
+
+        var instance = new PluginInstanceConfig
+        {
+            Id = "cc_" + Guid.NewGuid().ToString("N"),
+            TemplateId = template.Id,
+            InputValues = { ["api_key"] = "test-key" }
+        };
+
+        Check(await executor.ExecuteInstanceAsync(instance, template), "CommandCode 插件执行应成功");
+        Check(handler.Calls == 3, "应依次请求 credits、usage、subscriptions 三个接口");
+        var info = InfoService.Instance;
+        foreach (var (key, expected) in new (string, string)[]
+        {
+            ("rolling", "10"), ("weekly", "20"), ("monthly", "30"),
+            ("fh_reset", "(2h30m)"), ("wk_reset", "4d"), ("month_reset", "13d")
+        })
+        {
+            Check(info.GetValue(instance.Id + "." + key) == expected,
+                $"CommandCode 输出 {key} 错误：{info.GetValue(instance.Id + "." + key)}");
+        }
     }
 
     private static Task PluginLoggerTest()

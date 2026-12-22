@@ -1,25 +1,25 @@
 [中文文档](./README.md)
 
-# <img src="./resources/screenshots/logo.png"  width="28" style="vertical-align: middle; margin-top: -4px;" /> LiteMonitor
+# <img src="./resources/screenshots/logo.png"  width="28" style="vertical-align: middle; margin-top: -4px;" /> LiteMonitor-X
 
 A lightweight and fully customizable **Windows hardware monitor** — track CPU, GPU, memory, disk, and network statistics in real time.
 
 > 🟢 **Download latest version:**  
-> [📦 GitHub Releases → LiteMonitor Latest](https://github.com/Code-Agitator/LiteMonitor-X/releases/latest)
+> [📦 GitHub Releases → LiteMonitor-X Latest](https://github.com/Code-Agitator/LiteMonitor-X/releases/latest)
 
-LiteMonitor is a modern **Windows desktop system monitoring tool**.  
+LiteMonitor-X is a modern **Windows desktop system monitoring tool**.  
 It supports horizontal/vertical display, multiple languages, theme switching, transparency, adaptive DPI scaling, and three-level color alerts — in a clean and highly configurable interface.
 
 
-![LiteMonitor Main UI](./resources/screenshots/overview.png)
+![LiteMonitor-X Main UI](./resources/screenshots/overview.png)
 ###  🟢 **Horizontal Mode / Taskbar Display**
-![LiteMonitor Horizontal](./resources/screenshots/overview3.png)
+![LiteMonitor-X Horizontal](./resources/screenshots/overview3.png)
 
 ###  🟢 **New Network Speed Test Feature**
-![LiteMonitor Network Speed Test](./resources/screenshots/overview4.png)  👉 ![LiteMonitor 菜单](./resources/screenshots/overview6.png) ![LiteMonitor 菜单](./resources/screenshots/overview5.png)
+![LiteMonitor-X Network Speed Test](./resources/screenshots/overview4.png)  👉 ![LiteMonitor-X 菜单](./resources/screenshots/overview6.png) ![LiteMonitor-X 菜单](./resources/screenshots/overview5.png)
 
 ###  🟢 **New Theme Editor**
-![LiteMonitor Theme Editor](./resources/screenshots/overview2.jpg)
+![LiteMonitor-X Theme Editor](./resources/screenshots/overview2.jpg)
 
 ---
 
@@ -160,7 +160,7 @@ Example:
 ### Build
 ```bash
 git clone https://github.com/Code-Agitator/LiteMonitor-X.git
-cd LiteMonitor
+cd LiteMonitor-X
 dotnet build -c Release
 ```
 

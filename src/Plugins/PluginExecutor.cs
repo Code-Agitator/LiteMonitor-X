@@ -58,7 +58,7 @@ namespace LiteMonitor.src.Plugins
                     // [Fix] Limit connections per server to prevent ephemeral port exhaustion
                     MaxConnectionsPerServer = 20
                 });
-                _http.Timeout = TimeSpan.FromSeconds(10); 
+                _http.Timeout = Timeout.InfiniteTimeSpan;
                 _http.DefaultRequestHeaders.Add("User-Agent", "LiteMonitor/1.0");
             }
         }
@@ -364,7 +364,7 @@ namespace LiteMonitor.src.Plugins
                         var resolvedHeaders = ResolveHeaders(step.Headers, context);
                         
                         // Request Coalescing
-                        var task = _inflightRequests.GetOrAdd(cacheKey, _ => FetchRawAsync(step.Method, url, body, resolvedHeaders, step.ResponseEncoding, CancellationToken.None, proxy));     
+                        var task = _inflightRequests.GetOrAdd(cacheKey, _ => FetchRawAsync(step.Method, url, body, resolvedHeaders, step.ResponseEncoding, CancellationToken.None, proxy, step.TimeoutSeconds));
                         
                         try 
                         {
@@ -488,7 +488,7 @@ namespace LiteMonitor.src.Plugins
                 handler.MaxConnectionsPerServer = 20;
                 
                 var client = new HttpClient(handler);
-                client.Timeout = TimeSpan.FromSeconds(10);
+                client.Timeout = Timeout.InfiniteTimeSpan;
                 client.DefaultRequestHeaders.Add("User-Agent", "LiteMonitor/1.0");
                 return client;
             });
@@ -535,7 +535,7 @@ namespace LiteMonitor.src.Plugins
             throw new Exception($"Unknown native host: {uri.Host}");
         }
 
-        private async Task<string> FetchRawAsync(string methodStr, string url, string body, Dictionary<string, string> headers, string encoding, System.Threading.CancellationToken token, string proxy = null)
+        private async Task<string> FetchRawAsync(string methodStr, string url, string body, Dictionary<string, string> headers, string encoding, System.Threading.CancellationToken token, string proxy = null, int timeoutSeconds = 0)
         {
             HttpMethod method = HttpMethod.Get;
             if (methodStr?.ToUpper() == "POST") method = HttpMethod.Post;
@@ -554,24 +554,31 @@ namespace LiteMonitor.src.Plugins
             }
 
             var client = GetClient(proxy);
+            TimeSpan timeout = timeoutSeconds > 0 ? TimeSpan.FromSeconds(timeoutSeconds) : TimeSpan.FromSeconds(10);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeoutCts.CancelAfter(timeout);
             try
             {
-                using var response = await client.SendAsync(request, token);
+                using var response = await client.SendAsync(request, timeoutCts.Token);
                 // Log($"[End] {url} Status:{response.StatusCode}");
 
                 // [Fix] Enforce success status code to prevent caching error pages (e.g. 404/500 HTML)
                 response.EnsureSuccessStatusCode();
-                
+
                 // [Optimization] HEAD request optimization
                 if (method == HttpMethod.Head) return "";
 
-                byte[] bytes = await response.Content.ReadAsByteArrayAsync(token);
-                
+                byte[] bytes = await response.Content.ReadAsByteArrayAsync(timeoutCts.Token);
+
                 if (encoding?.ToLower() == "gbk")
                 {
                     return Encoding.GetEncoding("GBK").GetString(bytes);
                 }
                 return Encoding.UTF8.GetString(bytes);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested && timeoutCts.IsCancellationRequested)
+            {
+                throw new TimeoutException($"请求超时 ({timeout.TotalSeconds:0} 秒)");
             }
             catch (OperationCanceledException)
             {

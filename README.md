@@ -1,20 +1,20 @@
 [English](./README.en.md)
 
-# <img src="./resources/screenshots/logo.png"  width="28" style="vertical-align: middle; margin-top: -4px;" /> LiteMonitor
+# <img src="./resources/screenshots/logo.png"  width="28" style="vertical-align: middle; margin-top: -4px;" /> LiteMonitor-X
 一款轻量、可定制的开源桌面硬件监控软件 — 实时监测 CPU、GPU、内存、磁盘、网络等系统性能。
 
 A lightweight and customizable desktop hardware monitoring tool — real-time monitoring of system performance such as CPU, GPU, memory, disk, and network.
 
 支持横/竖屏/任务栏/网页显示、主题切换、多语言、透明度显示、三色报警等，界面简洁且高度可配置 。
-> 🟢 **立即下载最新版本：** [📦 GitHub Releases → LiteMonitor 最新版](https://github.com/Code-Agitator/LiteMonitor-X/releases/latest)    
+> 🟢 **立即下载最新版本：** [📦 GitHub Releases → LiteMonitor-X 最新版](https://github.com/Code-Agitator/LiteMonitor-X/releases/latest)    
 
 > 🟢 已支持【内存清理】和【自定义插件】功能，详见：[插件开发指南（无需编程）](./resources/plugins/PLUGIN_DEV_GUIDE.md#🔌-plugin-system)
 
 
-![LiteMonitor 主界面](./resources/screenshots/overview.png)
+![LiteMonitor-X 主界面](./resources/screenshots/overview.png)
 
 ###  🟢 横条模式 / 任务栏显示模式
-![LiteMonitor 横屏/任务栏显示](./resources/screenshots/overview3.png)
+![LiteMonitor-X 横屏/任务栏显示](./resources/screenshots/overview3.png)
 
 
 # 🖥️ 系统监控功能
@@ -33,22 +33,22 @@ A lightweight and customizable desktop hardware monitoring tool — real-time mo
 
 
 
-> 💡 LiteMonitor 持续完善中，如需更多监控项或功能支持，欢迎在 [GitHub Issues](https://github.com/Code-Agitator/LiteMonitor-X/issues) 中反馈建议！
+> 💡 LiteMonitor-X 持续完善中，如需更多监控项或功能支持，欢迎在 [GitHub Issues](https://github.com/Code-Agitator/LiteMonitor-X/issues) 中反馈建议！
 
 ---
 
 ###  🟢 网络测速功能 
-![LiteMonitor 网速测试](./resources/screenshots/overview4.png)  👉 ![LiteMonitor 菜单](./resources/screenshots/overview5.jpg)
+![LiteMonitor-X 网速测试](./resources/screenshots/overview4.png)  👉 ![LiteMonitor-X 菜单](./resources/screenshots/overview5.jpg)
 
 
 ###  🟢 监控历史
-![LiteMonitor 监控历史](./resources/screenshots/overview9.png)
+![LiteMonitor-X 监控历史](./resources/screenshots/overview9.png)
 
 ###  🟢 历史流量统计
-![LiteMonitor 主题编辑器](./resources/screenshots/overview7.png)
+![LiteMonitor-X 主题编辑器](./resources/screenshots/overview7.png)
 
 ###  🟢 网页版监控
-![LiteMonitor 网页版监控](./resources/screenshots/web.png)
+![LiteMonitor-X 网页版监控](./resources/screenshots/web.png)
  
 ---
 
@@ -161,7 +161,7 @@ A lightweight and customizable desktop hardware monitoring tool — real-time mo
 ### 编译命令
 ```bash
 git clone https://github.com/Code-Agitator/LiteMonitor-X.git
-cd LiteMonitor
+cd LiteMonitor-X
 dotnet build -c Release
 ```
 

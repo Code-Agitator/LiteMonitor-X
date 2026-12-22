@@ -149,6 +149,9 @@ namespace LiteMonitor.src.Plugins
         [JsonPropertyName("cache_minutes")]
         public int CacheMinutes { get; set; } = 0; // 0=No Cache, -1=Forever
 
+        [JsonPropertyName("timeout_seconds")]
+        public int TimeoutSeconds { get; set; } = 0; // 0=默认 10 秒
+
         [JsonPropertyName("skip_if_set")]
         public string SkipIfSet { get; set; } = ""; // If context[SkipIfSet] is present & not empty, skip this step
 
@@ -188,6 +191,10 @@ namespace LiteMonitor.src.Plugins
         // For calc (支持 {{var}} 代入后的算术表达式)
         [JsonPropertyName("expression")]
         public string Expression { get; set; } = "";
+
+        // For duration_until (hm: XhXm, d: Xd)
+        [JsonPropertyName("format")]
+        public string Format { get; set; } = "";
     }
 
     public class PluginOutput

@@ -17,9 +17,8 @@ namespace LiteMonitor
             bool isZh = LanguageManager.CurrentLang == "zh";
 
             string strTitle = LanguageManager.T("Menu.About");
-            string strDesc = isZh ? "一款开源的轻量级硬件监控软件。\n© 2025 Diorser / LiteMonitor Project" 
-                                  : "A lightweight desktop hardware monitor.\n© 2025 Diorser / LiteMonitor Project";
-            string strWebPrefix = isZh ? "官网" : "Website";
+            string strDesc = isZh ? "一款开源的轻量级硬件监控软件。\n© 2025 Diorser / LiteMonitor-X Project"
+                                  : "A lightweight desktop hardware monitor.\n© 2025 Diorser / LiteMonitor-X Project";
             string strUpdate = LanguageManager.T("Menu.CheckUpdate");
             string strClose = LanguageManager.T("Menu.OK");
             string strBug = LanguageManager.T("Menu.Feedback");
@@ -43,7 +42,7 @@ namespace LiteMonitor
             // === 标题 ===
             var lblTitle = new Label
             {
-                Text = "⚡️LiteMonitor",
+                Text = "⚡️LiteMonitor-X",
                 Font = new Font(theme.Font.Family, 14, FontStyle.Bold),
                 ForeColor = ThemeManager.ParseColor(theme.Color.TextTitle),
                 AutoSize = true,
@@ -76,26 +75,6 @@ namespace LiteMonitor
                 AutoSize = true
             };
 
-            // === 官网链接 ===
-            var websiteLink = new LinkLabel
-            {
-                Text = $"{strWebPrefix}: LiteMonitor.cn",
-                LinkColor = Color.SkyBlue,
-                ActiveLinkColor = Color.LightSkyBlue,
-                VisitedLinkColor = Color.DeepSkyBlue,
-                Location = new Point(UIUtils.S(32), UIUtils.S(150)),
-                AutoSize = true
-            };
-            websiteLink.LinkClicked += (_, __) =>
-            {
-                try
-                {
-                    Process.Start(new ProcessStartInfo("https://LiteMonitor.cn")
-                    { UseShellExecute = true });
-                }
-                catch { }
-            };
-
             // === GitHub 链接 ===
             var githubLink = new LinkLabel
             {
@@ -103,7 +82,7 @@ namespace LiteMonitor
                 LinkColor = Color.SkyBlue,
                 ActiveLinkColor = Color.LightSkyBlue,
                 VisitedLinkColor = Color.DeepSkyBlue,
-                Location = new Point(UIUtils.S(32), UIUtils.S(175)),
+                Location = new Point(UIUtils.S(32), UIUtils.S(150)),
                 AutoSize = true
             };
             githubLink.LinkClicked += (_, __) =>
@@ -175,7 +154,7 @@ namespace LiteMonitor
             btnClose.FlatAppearance.MouseOverBackColor = ThemeManager.ParseColor(theme.Color.BarBackground);
 
             // 别忘了把新按钮 btnBug 加入集合
-            Controls.AddRange([lblTitle, lblVer, lblDesc, websiteLink, githubLink, btnBug, btnCheckUpdate, btnClose]);
+            Controls.AddRange([lblTitle, lblVer, lblDesc, githubLink, btnBug, btnCheckUpdate, btnClose]);
         }
     }
 }

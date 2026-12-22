@@ -10,5 +10,6 @@
   <ItemGroup>
     <ProjectReference Include="../../LiteMonitor.csproj" />
     <Content Include="../../resources/plugins/Stock.json" Link="Stock.json" CopyToOutputDirectory="Always" />
+    <Content Include="../../resources/plugins/CommandCode.json" Link="CommandCode.json" CopyToOutputDirectory="Always" />
   </ItemGroup>
 </Project>

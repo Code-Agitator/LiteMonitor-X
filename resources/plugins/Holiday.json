@@ -3,7 +3,7 @@
   "meta": {
     "name": "放假倒计时",
     "version": "1.1",
-    "author": "LiteMonitor",
+    "author": "LiteMonitor-X",
     "description": "显示距离下一个法定节假日还有多少天（含调休计算）；接口无数据或不可用时显示元旦倒计时"
   },
   "inputs": [],

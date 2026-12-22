@@ -159,7 +159,7 @@ jobs:
             'release', 'create', $env:TAG,
             $env:ZIP_NAME, $env:SHA_NAME,
             '--target', $env:GITHUB_SHA,
-            '--title', "LiteMonitor $env:TAG",
+            '--title', "LiteMonitor-X $env:TAG",
             '--generate-notes'
           )
           if ($env:DRAFT -eq 'true') { $createArgs += '--draft' }
